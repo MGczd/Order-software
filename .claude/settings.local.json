@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mysql -u root -pZXCvbnm.1230 -e \"SHOW TABLES FROM fgcoffee;\")",
+      "Bash(mvn compile *)",
+      "Bash(mvn spring-boot:run)",
+      "Bash(curl -s http://localhost:8080/api/seats)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill /PID 80948 /F)",
+      "Bash(mvn spring-boot:run -q)"
+    ]
+  }
+}
