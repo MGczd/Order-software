@@ -8,6 +8,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 @RestController
+//菜品分类
 @RequestMapping("/api/categories")
 public class CategoryController {
 
@@ -34,7 +35,7 @@ public class CategoryController {
         }
         return response;
     }
-
+    //
     @PostMapping
     public Map<String, Object> add(@RequestBody Map<String, String> body) {
         Map<String, Object> response = new HashMap<>();

@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS `menu` (
     `category`    VARCHAR(50)   NOT NULL DEFAULT '' COMMENT '品类',
     `image`       VARCHAR(500)  DEFAULT '' COMMENT '图片URL',
     `status`      TINYINT       DEFAULT 1 COMMENT '状态: 1上架 0下架',
+    `inventory_quantity` INT      DEFAULT -1 COMMENT '库存数量，-1表示无限',
     INDEX `idx_category` (`category`),
     INDEX `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜品表';

@@ -1,0 +1,30 @@
+target/
+*.jar
+*.war
+*.class
+
+# Maven
+.mvn/
+mvnw
+mvnw.cmd
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Frontend
+fgcoffee-frontend/node_modules/
+fgcoffee-frontend/dist/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# 上传文件（可选，如需保留请移除此行）
+uploads/

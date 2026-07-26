@@ -93,89 +93,150 @@
                 <span v-if="getQuantity(product.id) > 0" class="stepper-value">
                   {{ getQuantity(product.id) }}
                 </span>
-                <button class="stepper-btn stepper-plus" @click="increaseQuantity(product.id)">
+                <button
+                  class="stepper-btn stepper-plus"
+                  @click="increaseQuantity(product.id)"
+                  :disabled="product.status !== 0 && product.inventoryQuantity !== -1 && product.inventoryQuantity <= getQuantity(product.id)"
+                >
                   +
                 </button>
               </div>
+            </div>
+            <div class="card-stock" :class="{ 'stock-low': product.status !== 0 && product.inventoryQuantity !== -1 && product.inventoryQuantity <= 10 }">
+              库存：{{ product.status === 0 || product.inventoryQuantity === -1 ? '无限' : product.inventoryQuantity }}
             </div>
           </div>
         </article>
       </main>
 
-      <!-- ========== 订单详情面板（座位选中后向左延伸） ========== -->
-      <aside class="order-detail-panel" v-if="selectedSeat">
-        <div class="detail-head">
-          <div class="detail-head-left">
-            <h4 class="detail-title">{{ selectedSeat.id }}号桌 · {{ selectedSeat.category }}</h4>
-            <button class="detail-back" @click="backToSeatList">更换座位</button>
+      <!-- ========== 座位面板（右侧固定） ========== -->
+      <aside class="seat-panel-fixed" :class="{ 'seat-hint': seatHint, 'transfer-mode': transferMode, 'is-detail': selectedSeat && !transferMode }">
+        <!-- 转台模式：显示目标座位列表 -->
+        <template v-if="transferMode">
+          <div class="detail-head">
+            <div class="detail-head-left">
+              <h4 class="detail-title">选择目标座位</h4>
+            </div>
+            <button class="detail-close" @click="cancelTransfer" aria-label="取消">×</button>
           </div>
-          <button class="detail-close" @click="backToSeatList" aria-label="关闭">×</button>
-        </div>
-        <div class="detail-divider"></div>
-        <div class="detail-body" v-if="cartItems.length > 0">
-          <div
-            v-for="item in cartItems"
-            :key="item.id"
-            class="detail-item"
-          >
-            <span class="detail-item-name">{{ truncateText(item.name, 10) }}</span>
-            <div class="detail-item-row">
-              <span class="detail-item-price">¥{{ formatPrice(item.price * item.quantity) }}</span>
-              <span class="detail-item-qty">×{{ item.quantity }}</span>
-              <div class="stepper stepper-sm">
-                <button class="stepper-btn" @click="decreaseQuantity(item.id)">−</button>
-                <button class="stepper-btn stepper-plus" @click="increaseQuantity(item.id)">+</button>
+          <div class="transfer-hint-panel">点击目标座位完成转台（已占用座位不可选）</div>
+          <div v-if="loadingSeats" class="seat-skeleton">
+            <span v-for="n in 4" :key="n" class="seat-skel-bar"></span>
+          </div>
+          <div v-else-if="filteredTransferSeats.length === 0" class="seat-empty">暂无可用座位</div>
+          <div v-else class="seat-list">
+            <div
+              v-for="seat in filteredTransferSeats"
+              :key="seat.id"
+              class="seat-row"
+            >
+              <button
+                class="seat-item transfer-target"
+                :disabled="seat.status === '已占用'"
+                @click="transferToSeat(seat)"
+              >
+                <span class="seat-type">{{ seat.category }}</span>
+                <span class="seat-status-dot" :class="statusClass(seat.status)"></span>
+              </button>
+            </div>
+          </div>
+        </template>
+        <template v-else-if="selectedSeat">
+          <div class="detail-head">
+            <div class="detail-head-left">
+              <h4 class="detail-title">{{ selectedSeat.category }}</h4>
+              <button class="detail-back" @click="backToSeatList">更换座位</button>
+            </div>
+            <button class="detail-close" @click="backToSeatList" aria-label="关闭">×</button>
+          </div>
+          <div class="detail-divider"></div>
+          <div class="detail-body" v-if="cartItems.length > 0">
+            <div
+              v-for="item in cartItems"
+              :key="item.id"
+              class="detail-item"
+            >
+              <span class="detail-item-name">{{ truncateText(item.name, 10) }}</span>
+              <div class="detail-item-row">
+                <span class="detail-item-price">¥{{ formatPrice(item.lineTotal) }}</span>
+                <span class="detail-item-qty">×{{ item.quantity }}</span>
+                <button class="detail-del-btn" @click="removeItem(item.id)">×</button>
               </div>
             </div>
           </div>
-        </div>
-        <div v-else class="detail-empty">暂未点单</div>
-        <div class="detail-divider"></div>
-        <div class="detail-summary">
-          <div class="detail-summary-row">
-            <span>共 {{ cartTotal }} 件</span>
-            <span class="detail-total-price">¥{{ formatPrice(totalPrice) }}</span>
+          <div v-else class="detail-empty">暂未点单</div>
+          <div class="detail-divider"></div>
+          <div class="detail-summary">
+            <div class="detail-summary-row">
+              <span>共 {{ cartTotal }} 件</span>
+              <span class="detail-total-price">¥{{ formatPrice(totalPrice) }}</span>
+            </div>
           </div>
-        </div>
-        <div class="detail-actions" v-if="cartTotal > 0 && isLoggedIn">
-          <button v-if="!transferMode" class="btn-transfer" @click="startTransfer">转台 →</button>
-          <button v-else class="btn-transfer cancel" @click="cancelTransfer">取消转台</button>
-        </div>
-      </aside>
-
-      <!-- ========== 座位面板（右侧固定） ========== -->
-      <aside class="seat-panel-fixed" :class="{ 'seat-hint': seatHint, 'transfer-mode': transferMode }">
-        <h4 class="seat-panel-title">{{ transferMode ? '选择目标座位' : '座位' }}</h4>
-        <div v-if="transferMode" class="transfer-hint">点击座位完成转台</div>
-        <div v-if="seatHint" class="seat-hint-toast">请先选择座位</div>
-        <div v-if="loadingSeats" class="seat-skeleton">
-          <span v-for="n in 4" :key="n" class="seat-skel-bar"></span>
-        </div>
-        <div v-else-if="seats.length === 0" class="seat-empty">暂无座位</div>
-        <div v-else class="seat-list">
-          <div
-            v-for="seat in seats"
-            :key="seat.id"
-            class="seat-row"
-          >
-            <button
-              v-if="!transferMode || (transferMode && seat.id !== selectedSeat?.id)"
-              class="seat-item"
-              :class="{
-                active: selectedSeat && selectedSeat.id === seat.id,
-                occupied: seat.status === '已占用',
-                'transfer-target': transferMode && seat.id !== selectedSeat?.id
-              }"
-              :disabled="transferMode && seat.status === '已占用'"
-              @click="transferMode ? transferToSeat(seat) : selectSeat(seat)"
+          <div class="detail-actions" v-if="cartTotal > 0 && isLoggedIn">
+            <button class="btn-transfer" @click="startTransfer">转台 →</button>
+          </div>
+        </template>
+        <template v-else>
+          <h4 class="seat-panel-title">座位</h4>
+          <div v-if="seatHint" class="seat-hint-toast">请先选择座位</div>
+          <div v-if="loadingSeats" class="seat-skeleton">
+            <span v-for="n in 4" :key="n" class="seat-skel-bar"></span>
+          </div>
+          <div v-else-if="seats.length === 0" class="seat-empty">暂无座位</div>
+          <div v-else class="seat-list">
+            <div
+              v-for="seat in seats"
+              :key="seat.id"
+              class="seat-row"
             >
-              <span class="seat-type">{{ seat.category }}</span>
-              <span class="seat-status-dot" :class="statusClass(seat.status)"></span>
+              <button
+                class="seat-item"
+                :class="{
+                  active: selectedSeat && selectedSeat.id === seat.id,
+                  occupied: seat.status === '已占用'
+                }"
+                @click="selectSeat(seat)"
+              >
+                <span class="seat-type">{{ seat.category }}</span>
+                <span class="seat-status-dot" :class="statusClass(seat.status)"></span>
+              </button>
+            </div>
+          </div>
+        </template>
+      </aside>
+    </div>
+
+    <!-- 特殊菜品价格弹窗 -->
+    <Teleport to="body">
+      <div v-if="showSpecialPriceModal" class="modal-overlay" @click.self="cancelSpecialPrice">
+        <div class="modal-card special-price-card">
+          <button class="modal-close-btn" @click="cancelSpecialPrice" aria-label="关闭">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+          <h2 class="special-price-title">特殊菜品定价</h2>
+          <p class="special-price-name">{{ specialPriceProduct?.name }}</p>
+          <div class="special-price-input-row">
+            <span class="price-symbol">¥</span>
+            <input
+              type="number"
+              v-model.number="specialPriceInput"
+              class="special-price-field"
+              placeholder="请输入金额"
+              min="0"
+              step="0.01"
+              @keyup.enter="confirmSpecialPrice"
+            />
+          </div>
+          <div class="special-price-actions">
+            <button class="modal-submit" @click="confirmSpecialPrice" :disabled="!specialPriceInput || specialPriceInput <= 0">
+              确认添加
             </button>
           </div>
         </div>
-      </aside>
-    </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -209,7 +270,9 @@ const fetchMenuData = async () => {
         description: d.description || d.name || '暂无介绍',
         price: typeof d.price === 'number' && !isNaN(d.price) ? d.price : (Number(d.price) || 0),
         category: d.category || '其他',
-        image: d.image || ''
+        image: d.image || '',
+        status: d.status,  // 0=特殊菜品 1=普通菜品
+        inventoryQuantity: d.inventoryQuantity != null ? d.inventoryQuantity : -1
       }))
     } else {
       loadFailed.value = true
@@ -257,13 +320,27 @@ const categorySearch = ref('')
 const isLoggedIn = ref(sessionStorage.getItem('loggedIn') === 'true')
 const selectedSeat = ref(null)
 const seatHint = ref(false)
+// 特殊菜品定价弹窗状态
+const showSpecialPriceModal = ref(false)
+const specialPriceProduct = ref(null)
+const specialPriceInput = ref(null)
 const cart = ref({})
+// 特殊菜品自定义价格缓存：普通菜品存单值，特殊菜品存数组（每个副本一个价格）
+const cartPrices = ref({})
 const dishIdMap = ref({})
 
-const syncDishToBackend = async (productId) => {
+// 判断是否为特殊菜品（status=0）
+const isSpecialDish = (productId) => {
+  const p = products.value.find(p => p.id === productId)
+  return p && p.status === 0
+}
+
+// 同步菜品到后端，customPrice 为特殊菜品用户输入的价格
+// 特殊菜品：每次点单后端创建新行，dishIdMap 存数组；普通菜品：合并到单行，存单个 ID
+const syncDishToBackend = async (productId, customPrice) => {
   const product = products.value.find(p => p.id === productId)
+  const price = customPrice != null ? customPrice : product.price
   if (!product || !selectedSeat.value) return
-  const qty = cart.value[productId] || 0
   try {
     const res = await fetch(`${API_BASE}/dish/save`, {
       method: 'POST',
@@ -271,26 +348,43 @@ const syncDishToBackend = async (productId) => {
       body: JSON.stringify({
         seatid: selectedSeat.value.id,
         dishid: product.id,
-        dishprice: product.price,
-        dishsum: qty
+        dishprice: price
       })
     })
     const json = await res.json()
     if (json.code === 200 && json.data) {
-      dishIdMap.value[productId] = json.data
+      if (isSpecialDish(productId)) {
+        if (!Array.isArray(dishIdMap.value[productId])) {
+          dishIdMap.value[productId] = []
+        }
+        dishIdMap.value[productId].push(json.data)
+      } else {
+        dishIdMap.value[productId] = json.data
+      }
     }
     syncRoomStatus()
   } catch (e) {
-    // silently fail, cart is source of truth
+    // silently fail
   }
 }
 
+// 从后端删除：特殊菜品删最后一个 ID，普通菜品删单个 ID
 const deleteDishFromBackend = async (productId) => {
-  const dishId = dishIdMap.value[productId]
+  const entry = dishIdMap.value[productId]
+  if (!entry) return
+  let dishId
+  if (isSpecialDish(productId) && Array.isArray(entry)) {
+    dishId = entry.pop()
+    if (entry.length === 0) {
+      delete dishIdMap.value[productId]
+    }
+  } else {
+    dishId = entry
+    delete dishIdMap.value[productId]
+  }
   if (!dishId) return
   try {
     await fetch(`${API_BASE}/dish/${dishId}`, { method: 'DELETE' })
-    delete dishIdMap.value[productId]
     syncRoomStatus()
   } catch (e) {
     // silently fail
@@ -318,28 +412,48 @@ const syncRoomStatus = async () => {
 
 const loadDishesForSeat = async (seatId) => {
   try {
+    if (products.value.length === 0) {
+      await fetchMenuData()
+    }
     const res = await fetch(`${API_BASE}/dish/seat/${seatId}`)
     const json = await res.json()
     if (json.code === 200 && json.data) {
       const newCart = {}
       const newMap = {}
+      const newPrices = {}
       json.data.forEach(dish => {
-        const product = products.value.find(p => p.id === dish.dishid)
-        if (product) {
-          newCart[product.id] = dish.dishsum
-          newMap[product.id] = dish.id
+        const pid = dish.dishid
+        const product = products.value.find(p => p.id === pid)
+        if (!product) return
+        const isSpecial = product.status === 0
+        newCart[pid] = (newCart[pid] || 0) + (dish.dishsum || 0)
+        if (isSpecial) {
+          if (!Array.isArray(newMap[pid])) newMap[pid] = []
+          for (let i = 0; i < (dish.dishsum || 0); i++) {
+            newMap[pid].push(dish.id)
+          }
+          if (!Array.isArray(newPrices[pid])) newPrices[pid] = []
+          for (let i = 0; i < (dish.dishsum || 0); i++) {
+            newPrices[pid].push(Number(dish.dishprice) || 0)
+          }
+        } else {
+          newMap[pid] = dish.id
+          newPrices[pid] = Number(dish.dishprice) || 0
         }
       })
       cart.value = newCart
       dishIdMap.value = newMap
+      cartPrices.value = newPrices
     } else {
       cart.value = {}
       dishIdMap.value = {}
+      cartPrices.value = {}
     }
     syncRoomStatus()
   } catch (e) {
     cart.value = {}
     dishIdMap.value = {}
+    cartPrices.value = {}
   }
 }
 
@@ -390,14 +504,28 @@ const cartItems = computed(() => {
   return Object.keys(cart.value).map(id => {
     const product = products.value.find(p => p.id === parseInt(id))
     if (!product) return null
+    const qty = cart.value[id]
+    const isSpecial = product.status === 0
+    let displayPrice, lineTotal
+    if (isSpecial) {
+      const prices = Array.isArray(cartPrices.value[id]) ? cartPrices.value[id] : [product.price]
+      const relevant = prices.slice(0, qty)
+      lineTotal = relevant.reduce((s, p) => s + p, 0)
+      displayPrice = relevant.length > 0 ? lineTotal / relevant.length : product.price
+    } else {
+      displayPrice = cartPrices.value[id] != null ? cartPrices.value[id] : product.price
+      lineTotal = displayPrice * qty
+    }
     return {
       id: product.id,
       name: product.name,
       description: product.description,
-      price: product.price,
+      price: displayPrice,
+      lineTotal: lineTotal,
       category: product.category,
       image: product.image,
-      quantity: cart.value[id]
+      quantity: qty,
+      isSpecial: isSpecial
     }
   }).filter(item => item !== null && item.quantity > 0)
 })
@@ -407,7 +535,7 @@ const cartTotal = computed(() => {
 })
 
 const totalPrice = computed(() => {
-  return cartItems.value.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  return cartItems.value.reduce((sum, item) => sum + item.lineTotal, 0)
 })
 
 const getQuantity = (productId) => {
@@ -420,23 +548,107 @@ const increaseQuantity = (productId) => {
     setTimeout(() => { seatHint.value = false }, 1500)
     return
   }
+  const product = products.value.find(p => p.id === productId)
+  // 特殊菜品：弹窗让用户输入金额
+  if (product && product.status === 0) {
+    specialPriceProduct.value = product
+    specialPriceInput.value = null
+    showSpecialPriceModal.value = true
+    return
+  }
+  addProductToCart(productId)
+}
+
+// 加入购物车并同步后端
+// 特殊菜品：每个 + 对应后端一行，价格缓存到 cartPrices[productId]（数组）
+const addProductToCart = (productId, customPrice) => {
   if (!cart.value[productId]) {
     cart.value[productId] = 0
   }
+  if (customPrice != null) {
+    if (isSpecialDish(productId)) {
+      if (!Array.isArray(cartPrices.value[productId])) {
+        cartPrices.value[productId] = []
+      }
+      cartPrices.value[productId].push(customPrice)
+    } else {
+      cartPrices.value[productId] = customPrice
+    }
+  }
   cart.value[productId]++
-  syncDishToBackend(productId)
+  syncDishToBackend(productId, customPrice)
+}
+
+// 确认特殊菜品定价，加入购物车
+const confirmSpecialPrice = () => {
+  if (!specialPriceInput.value || specialPriceInput.value <= 0) return
+  const productId = specialPriceProduct.value.id
+  addProductToCart(productId, specialPriceInput.value)
+  showSpecialPriceModal.value = false
+  specialPriceProduct.value = null
+}
+
+const cancelSpecialPrice = () => {
+  showSpecialPriceModal.value = false
+  specialPriceProduct.value = null
 }
 
 const decreaseQuantity = (productId) => {
-  if (cart.value[productId] && cart.value[productId] > 0) {
-    cart.value[productId]--
+  if (!cart.value[productId] || cart.value[productId] <= 0) return
+
+  cart.value[productId]--
+
+  if (isSpecialDish(productId)) {
+    // 特殊菜品：pop 价格和 dishId
+    if (Array.isArray(cartPrices.value[productId]) && cartPrices.value[productId].length > 0) {
+      cartPrices.value[productId].pop()
+      if (cartPrices.value[productId].length === 0) {
+        delete cartPrices.value[productId]
+      }
+    }
+    const entry = dishIdMap.value[productId]
+    if (Array.isArray(entry) && entry.length > 0) {
+      const dishId = entry.pop()
+      if (entry.length === 0) delete dishIdMap.value[productId]
+      if (dishId) {
+        fetch(`${API_BASE}/dish/${dishId}`, { method: 'DELETE' }).catch(() => {})
+      }
+    }
+  } else {
+    // 普通菜品：数量 > 0 更新后端，= 0 删除行
     if (cart.value[productId] > 0) {
-      syncDishToBackend(productId)
+      const dishId = dishIdMap.value[productId]
+      if (dishId) {
+        fetch(`${API_BASE}/dish/${dishId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dishsum: cart.value[productId] })
+        }).catch(() => {})
+      }
     } else {
-      delete cart.value[productId]
+      delete cartPrices.value[productId]
       deleteDishFromBackend(productId)
     }
   }
+
+  if (cart.value[productId] === 0) {
+    delete cart.value[productId]
+  }
+}
+
+const removeItem = async (productId) => {
+  const entry = dishIdMap.value[productId]
+  if (isSpecialDish(productId) && Array.isArray(entry)) {
+    for (const dishId of entry) {
+      try { await fetch(`${API_BASE}/dish/${dishId}`, { method: 'DELETE' }) } catch (e) {}
+    }
+  } else if (entry) {
+    try { await fetch(`${API_BASE}/dish/${entry}`, { method: 'DELETE' }) } catch (e) {}
+  }
+  delete cartPrices.value[productId]
+  delete dishIdMap.value[productId]
+  delete cart.value[productId]
+  syncRoomStatus()
 }
 
 const goBack = () => {
@@ -479,11 +691,17 @@ const selectSeat = (seat) => {
 const backToSeatList = () => {
   selectedSeat.value = null
   cart.value = {}
+  cartPrices.value = {}
   dishIdMap.value = {}
   fetchSeats()
 }
 
 const transferMode = ref(false)
+
+const filteredTransferSeats = computed(() => {
+  if (!selectedSeat.value) return seats.value
+  return seats.value.filter(s => s.id !== selectedSeat.value.id)
+})
 
 const startTransfer = () => {
   transferMode.value = true
@@ -902,6 +1120,19 @@ const transferToSeat = async (targetSeat) => {
   letter-spacing: -.02em;
 }
 
+.card-stock {
+  font-size: 11px;
+  color: var(--color-secondary);
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+}
+
+.card-stock.stock-low {
+  color: #e67e22;
+  font-weight: 600;
+}
+
 /* ========================================
    Stepper (quantity control)
    ======================================== */
@@ -1033,25 +1264,6 @@ const transferToSeat = async (targetSeat) => {
   color: var(--color-accent);
 }
 
-/* ========================================
-   Order Detail Panel（座位选中后向左延伸）
-   ======================================== */
-.order-detail-panel {
-  width: 240px;
-  flex-shrink: 0;
-  background: var(--color-surface);
-  border-left: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  animation: panelSlideIn .3s var(--ease-out);
-  overflow: hidden;
-}
-
-@keyframes panelSlideIn {
-  from { width: 0; opacity: 0; }
-  to   { width: 240px; opacity: 1; }
-}
-
 .detail-head {
   padding: 16px;
   display: flex;
@@ -1158,6 +1370,28 @@ const transferToSeat = async (targetSeat) => {
   color: var(--color-secondary);
 }
 
+.detail-del-btn {
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: #e0e0e0;
+  color: #999;
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all .15s;
+  flex-shrink: 0;
+}
+
+.detail-del-btn:hover {
+  background: #ff453a;
+  color: #fff;
+}
+
 .detail-empty {
   flex: 1;
   display: flex;
@@ -1230,6 +1464,14 @@ const transferToSeat = async (targetSeat) => {
 .seat-item.transfer-target:hover {
   background: #fff0d5;
   border-color: #e68900;
+}
+
+.transfer-hint-panel {
+  padding: 6px 16px;
+  font-size: 12px;
+  color: #ff9f0a;
+  background: #fff8f0;
+  text-align: center;
 }
 
 /* ========================================
@@ -1366,6 +1608,9 @@ const transferToSeat = async (targetSeat) => {
   font-size: 11px;
   color: var(--color-secondary);
   flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .seat-status-dot {
@@ -1416,11 +1661,145 @@ const transferToSeat = async (targetSeat) => {
   }
 }
 
-/* 移动端隐藏座位面板和订单详情面板 */
+/* 移动端隐藏座位面板 */
 @media (max-width: 767px) {
-  .seat-panel-fixed,
-  .order-detail-panel {
+  .seat-panel-fixed {
     display: none;
   }
+}
+/* ========================================
+   弹窗公共样式（Teleport 到 body）
+   ======================================== */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  animation: fadeIn .2s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.modal-card {
+  position: relative;
+  background: #fffcf8;
+  border-radius: 24px;
+  padding: 32px;
+  width: 90%;
+  animation: cardIn .35s cubic-bezier(.16,1,.3,1);
+}
+
+@keyframes cardIn {
+  from { transform: translateY(20px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+
+.modal-close-btn {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: #f0e8db;
+  color: #3d322b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background .2s;
+}
+
+.modal-close-btn:hover {
+  background: #e5dbcf;
+}
+
+.modal-submit {
+  padding: 14px 28px;
+  border: none;
+  border-radius: 25px;
+  background: #5c3d2e;
+  color: #fffcf8;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .2s, box-shadow .2s, opacity .2s;
+}
+
+.modal-submit:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(92,61,46,.2);
+}
+
+.modal-submit:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* ========================================
+   Special Price Modal
+   ======================================== */
+.special-price-card {
+  max-width: 380px;
+}
+
+.special-price-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #3d322b;
+}
+
+.special-price-name {
+  font-size: 15px;
+  color: #5c3d2e;
+  margin-bottom: 20px;
+  padding: 8px 12px;
+  background: #f8f4ef;
+  border-radius: 8px;
+}
+
+.special-price-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.special-price-field {
+  flex: 1;
+  padding: 12px 14px;
+  background: #f8f4ef;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #3d322b;
+  outline: none;
+  transition: all .2s;
+}
+
+.special-price-field:focus {
+  background: #fffcf8;
+  border-color: #5c3d2e;
+}
+
+.special-price-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.special-price-actions .modal-submit {
+  flex: 1;
 }
 </style>

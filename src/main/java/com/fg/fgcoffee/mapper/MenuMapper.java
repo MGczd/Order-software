@@ -10,6 +10,6 @@ import java.util.List;
 @Mapper
 public interface MenuMapper extends BaseMapper<Menu> {
 
-    @Select("SELECT DISTINCT category FROM menu WHERE category IS NOT NULL AND category != '' AND status = 1 ORDER BY category")
+    @Select("SELECT DISTINCT category FROM menu WHERE category IS NOT NULL AND category != '' ORDER BY category")
     List<String> selectDistinctCategories();
 }

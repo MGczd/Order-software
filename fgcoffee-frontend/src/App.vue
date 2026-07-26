@@ -1,13 +1,10 @@
 <template>
-  <router-view v-slot="{ Component }">
-    <transition name="fade" mode="out-in">
-      <component :is="Component" />
+  <router-view v-slot="{ Component, route }">
+    <transition name="fade">
+      <component :is="Component" :key="route.fullPath" />
     </transition>
   </router-view>
 </template>
-
-<script setup>
-</script>
 
 <style>
 * {
@@ -16,12 +13,20 @@
   box-sizing: border-box;
 }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.3s ease;
+.fade-enter-active {
+  transition: opacity 0.15s ease;
 }
 
-.fade-enter-from,
+.fade-leave-active {
+  transition: opacity 0.1s ease;
+  position: absolute;
+  width: 100%;
+}
+
+.fade-enter-from {
+  opacity: 0;
+}
+
 .fade-leave-to {
   opacity: 0;
 }

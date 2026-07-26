@@ -129,18 +129,15 @@
             </div>
           </div>
           <div class="form-row">
-            <label class="form-label">原价（选填）</label>
-            <div class="price-input-wrapper">
-              <span class="price-symbol">¥</span>
-              <input
-                type="number"
-                v-model.number="form.originalPrice"
-                class="form-input price-input"
-                placeholder="0.00"
-                step="0.01"
-                min="0"
-              />
-            </div>
+            <label class="form-label">库存数量</label>
+            <input
+              type="number"
+              v-model.number="form.inventoryQuantity"
+              class="form-input"
+              placeholder="-1=无限"
+                min="-1"
+              step="1"
+            />
           </div>
         </div>
       </section>
@@ -159,6 +156,14 @@
               maxlength="200"
             ></textarea>
             <span class="char-count">{{ form.description.length }}/200</span>
+          </div>
+          <div class="form-row">
+            <!-- 勾选后价格可选填，点餐时弹窗输入金额 -->
+            <label class="form-label">特殊菜品</label>
+            <label class="checkbox-label">
+              <input type="checkbox" v-model="form.special" class="special-checkbox" />
+              <span class="checkbox-text">标记为特殊菜品（结账时需逐项确认）</span>
+            </label>
           </div>
         </div>
       </section>
@@ -259,9 +264,11 @@ const fetchProductForEdit = async (productId) => {
       form.category = p.category || ''
       form.price = p.price != null ? Number(p.price) : null
       form.originalPrice = p.originalPrice != null ? Number(p.originalPrice) : null
+      form.inventoryQuantity = p.inventoryQuantity != null ? p.inventoryQuantity : -1
       form.description = p.description || ''
       form.tags = p.tags || []
       form.isHot = p.isHot || false
+      form.special = p.status === 0
       if (p.image) {
         uploadedImageUrl.value = p.image
         imagePreview.value = getFullImageUrl(p.image)
@@ -323,9 +330,11 @@ const form = reactive({
   category: '',
   price: null,
   originalPrice: null,
+  inventoryQuantity: -1,
   description: '',
   tags: [],
-  isHot: false
+  isHot: false,
+  special: false
 })
 
 const triggerUpload = () => {
@@ -532,8 +541,9 @@ const removeTag = (index) => {
 }
 
 const handleSave = async () => {
-  if (!form.name || !form.category || !form.price) {
-    alert('请填写必填项：名称、品类、价格')
+    // 校验必填项：特殊菜品可不填价格（点餐时手动输入）
+  if (!form.name || !form.category || (!form.special && !form.price)) {
+    alert('请填写必填项：名称、品类、价格（特殊菜品可不填价格）')
     return
   }
   const category = form.category.trim()
@@ -566,7 +576,9 @@ const handleSave = async () => {
     price: form.price,
     description: form.description || '',
     image: uploadedImageUrl.value || '',
-    status: 1
+    inventoryQuantity: form.inventoryQuantity != null ? form.inventoryQuantity : -1,
+    // 特殊菜品 status=0，普通菜品 status=1
+    status: form.special ? 0 : 1
   }
   if (isEditing.value && editingProductId.value) {
     payload.id = editingProductId.value
@@ -581,7 +593,7 @@ const handleSave = async () => {
     })
     const result = await response.json()
     if (result.code === 200) {
-      router.push('/order')
+      router.back()
     } else {
       console.error('保存失败:', result.message)
     }
@@ -1006,6 +1018,26 @@ const goBack = () => {
   font-size: 12px;
   color: #b8a99c;
   text-align: right;
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.special-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: #5c3d2e;
+  cursor: pointer;
+  margin: 0;
+}
+
+.checkbox-text {
+  font-size: 14px;
+  color: #5c3d2e;
 }
 
 /* ---- Tags ---- */

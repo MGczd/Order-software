@@ -8,6 +8,10 @@ import AddDishView from '../view/AddDish.vue'
 import AddSeatView from '../view/AddSeat.vue'
 import SettingsView from '../view/Settings.vue'
 import SeatDetailView from '../view/SeatDetail.vue'
+import BillsView from '../view/Bills.vue'
+import BillDetailView from '../view/BillDetail.vue'
+import CommentsView from '../view/Comments.vue'
+import ManageView from '../view/Manage.vue'
 
 const routes = [
     {
@@ -58,6 +62,26 @@ const routes = [
         path: '/seat-detail',
         name: 'SeatDetail',
         component: SeatDetailView
+    },
+    {
+        path: '/bills',
+        name: 'Bills',
+        component: BillsView
+    },
+    {
+        path: '/bill-detail/:id',
+        name: 'BillDetail',
+        component: BillDetailView
+    },
+    {
+        path: '/comments',
+        name: 'Comments',
+        component: CommentsView
+    },
+    {
+        path: '/manage',
+        name: 'Manage',
+        component: ManageView
     }
 ]
 

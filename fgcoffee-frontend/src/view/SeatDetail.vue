@@ -33,7 +33,6 @@
         <section class="card section-room">
           <div class="room-header">
             <div class="room-title-row">
-              <span class="room-number">{{ seatInfo.id }}号桌</span>
               <span class="room-category">{{ seatInfo.category }}</span>
               <span class="room-status" :class="statusClass(seatInfo.status)">{{ seatInfo.status }}</span>
             </div>
@@ -89,6 +88,7 @@ const loading = ref(true)
 const loadFailed = ref(false)
 const seatInfo = ref(null)
 const dishItems = ref([])
+const menuMap = ref({})
 
 const totalQuantity = computed(() => {
   return dishItems.value.reduce((sum, item) => sum + (item.dishsum || 0), 0)
@@ -111,6 +111,25 @@ const statusClass = (status) => {
   return ''
 }
 
+const loadMenuMap = async () => {
+  try {
+    const res = await fetch(`${API_BASE}/menu`)
+    const json = await res.json()
+    if (json.code === 200 && json.data) {
+      json.data.forEach(m => {
+        menuMap.value[m.id] = m.name
+      })
+    }
+  } catch (e) {
+    // ignore
+  }
+}
+
+const resolveDishNames = (dishes) => dishes.map(d => ({
+  ...d,
+  dishname: menuMap.value[d.dishid] || ('菜品#' + d.dishid)
+}))
+
 const fetchSeatDetail = async () => {
   const seatId = route.query.id
   if (!seatId) {
@@ -130,7 +149,7 @@ const fetchSeatDetail = async () => {
         category: json.data.category,
         status: json.data.status
       }
-      dishItems.value = (json.data.dishes || []).map(d => ({
+      dishItems.value = resolveDishNames(json.data.dishes || []).map(d => ({
         ...d,
         subtotal: (Number(d.dishprice) || 0) * (d.dishsum || 0)
       }))
@@ -155,7 +174,8 @@ const goCheckout = () => {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  await loadMenuMap()
   fetchSeatDetail()
 })
 </script>

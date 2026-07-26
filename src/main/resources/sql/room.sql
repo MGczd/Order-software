@@ -1,28 +1,31 @@
--- ============================================================
--- 座位表 (room)
--- 用途：存储门店座位/桌位分类信息
--- 数据库：MySQL 8.0+
--- ============================================================
+/*
+ Navicat Premium Dump SQL
 
-CREATE TABLE IF NOT EXISTS `room` (
-    `id`        INT             NOT NULL AUTO_INCREMENT  COMMENT '座位ID，主键自增',
-    `category`  VARCHAR(50)     NOT NULL                 COMMENT '座位类别',
-    `status`    VARCHAR(20)     NOT NULL DEFAULT '空闲'  COMMENT '座位状态：空闲/已占用/已预订',
-    PRIMARY KEY (`id`),
-    KEY `idx_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='座位表';
+ Source Server         : 暮友sql
+ Source Server Type    : MySQL
+ Source Server Version : 80040 (8.0.40)
+ Source Host           : localhost:3306
+ Source Schema         : fgcoffee
 
--- ============================================================
--- 示例数据
--- ============================================================
-INSERT INTO `room` (`id`, `category`, `status`) VALUES
-(1,  '单人座', '空闲'),
-(2,  '单人座', '空闲'),
-(3,  '双人座', '空闲'),
-(4,  '双人座', '空闲'),
-(5,  '双人座', '已占用'),
-(6,  '四人座', '空闲'),
-(7,  '四人座', '空闲'),
-(8,  '卡座',   '已预订'),
-(9,  '卡座',   '空闲'),
-(10, '包厢',   '空闲');
+ Target Server Type    : MySQL
+ Target Server Version : 80040 (8.0.40)
+ File Encoding         : 65001
+
+ Date: 21/07/2026 02:16:25
+*/
+
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- ----------------------------
+-- Table structure for room
+-- ----------------------------
+DROP TABLE IF EXISTS `room`;
+CREATE TABLE `room`  (
+                         `id` int NOT NULL AUTO_INCREMENT COMMENT 'id',
+                         `category` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '类型',
+                         `status` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL COMMENT '状态（是否空闲）',
+                         PRIMARY KEY (`id`) USING BTREE
+) ENGINE = InnoDB AUTO_INCREMENT = 9 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci ROW_FORMAT = Dynamic;
+
+SET FOREIGN_KEY_CHECKS = 1;

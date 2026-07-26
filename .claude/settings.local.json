@@ -7,7 +7,9 @@
       "Bash(curl -s http://localhost:8080/api/seats)",
       "Bash(netstat -ano)",
       "Bash(taskkill /PID 80948 /F)",
-      "Bash(mvn spring-boot:run -q)"
+      "Bash(mvn spring-boot:run -q)",
+      "Bash(curl -s -X POST http://localhost:8080/api/comment/add -H \"Content-Type: application/json\" -d \"{\\\\\"comment\\\\\":\\\\\"测试备注\\\\\"}\")",
+      "Bash(powershell -Command \"Stop-Process -Id 35236 -Force\")"
     ]
   }
 }

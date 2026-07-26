@@ -139,7 +139,11 @@ const statusClass = (status) => {
 }
 
 const goBack = () => {
-  router.push('/order')
+  if (window.history.length > 1) {
+    router.back()
+  } else {
+    router.replace('/home')
+  }
 }
 
 onMounted(() => {

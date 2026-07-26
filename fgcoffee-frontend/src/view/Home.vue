@@ -5,6 +5,18 @@
       <div class="logo">福阁咖啡</div>
       <div class="nav-right">
         <template v-if="loggedInUser">
+          <div class="export-dropdown" ref="commentDropdownRef">
+            <button class="export-btn" @click="toggleCommentMenu">
+              备注
+              <svg class="export-arrow" :class="{ open: commentMenuOpen }" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+            <div v-if="commentMenuOpen" class="export-menu">
+              <button class="export-menu-item" @click="openAddComment">添加备注</button>
+              <button class="export-menu-item" @click="goComments">查看备注</button>
+            </div>
+          </div>
           <div class="user-info" ref="userMenuRef">
             <div class="user-avatar" @click="toggleDropdown">
               <img v-if="sessionImage" :src="getAvatarUrl(sessionImage)" alt="头像" />
@@ -31,6 +43,16 @@
                     <div class="dropdown-email">{{ sessionEmail }}</div>
                   </div>
                 </div>
+                <div class="dropdown-divider"></div>
+                <button class="dropdown-item" @click.stop="goBillsFromDropdown">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="3" width="20" height="18" rx="2" ry="2"/>
+                    <line x1="6" y1="8" x2="18" y2="8"/>
+                    <line x1="6" y1="12" x2="18" y2="12"/>
+                    <line x1="6" y1="16" x2="12" y2="16"/>
+                  </svg>
+                  <span>账单信息</span>
+                </button>
                 <div class="dropdown-divider"></div>
                 <button class="dropdown-item" @click.stop="goSettings">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -190,82 +212,21 @@
       </div>
     </Teleport>
 
-    <!-- ========== 管理信息弹窗 ========== -->
+    <!-- 添加备注弹窗 -->
     <Teleport to="body">
-      <div v-if="manageShow" class="manage-overlay" @click.self="closeManageModal">
-        <div class="manage-modal">
-          <div class="manage-head">
-            <h2 class="manage-title">管理信息</h2>
-            <button class="manage-close" @click="closeManageModal">×</button>
-          </div>
-
-          <div class="manage-tabs">
-            <div class="manage-tabs-left">
-              <button
-                :class="['manage-tab', { active: manageTab === 'menu' }]"
-                @click="manageTab = 'menu'"
-              >管理菜单</button>
-              <button
-                :class="['manage-tab', { active: manageTab === 'seat' }]"
-                @click="manageTab = 'seat'"
-              >管理座位</button>
-            </div>
-            <div class="manage-tabs-right">
-              <button class="manage-add-btn" @click="goAddDishFromManage">添加菜品</button>
-              <button class="manage-add-btn" @click="goAddSeatFromManage">添加座位</button>
-            </div>
-          </div>
-
-          <div class="manage-body">
-            <div v-if="manageTab === 'menu'" class="manage-list">
-              <div v-if="manageMenuLoading" class="manage-loading">加载中...</div>
-              <div v-else-if="menuList.length === 0" class="manage-empty">暂无菜品</div>
-              <div
-                v-for="item in menuList"
-                :key="item.id"
-                class="manage-row"
-              >
-                <div class="manage-row-info">
-                  <img
-                    v-if="item.image"
-                    :src="getImageUrl(item.image)"
-                    class="manage-row-img"
-                    @error="e => e.target.style.display='none'"
-                  />
-                  <span class="manage-row-name">{{ item.name }}</span>
-                  <span class="manage-row-meta">{{ item.category }}</span>
-                  <span class="manage-row-price">¥{{ item.price }}</span>
-                </div>
-                <div class="manage-row-actions">
-                  <button class="manage-btn edit" @click="editMenuItem(item)">修改</button>
-                  <button class="manage-btn del" @click="deleteMenuItem(item)">删除</button>
-                </div>
-              </div>
-            </div>
-
-            <div v-if="manageTab === 'seat'" class="manage-list">
-              <div v-if="manageSeatLoading" class="manage-loading">加载中...</div>
-              <div v-else-if="seatList.length === 0" class="manage-empty">暂无座位</div>
-              <div
-                v-for="seat in seatList"
-                :key="seat.id"
-                class="manage-row"
-              >
-                <div class="manage-row-info">
-                  <span class="manage-row-name">{{ seat.id }}号桌</span>
-                  <span class="manage-row-meta">{{ seat.category }}</span>
-                  <span
-                    class="manage-status"
-                    :class="seat.status === '已占用' ? 'occupied' : 'free'"
-                  >{{ seat.status }}</span>
-                </div>
-                <div class="manage-row-actions">
-                  <button class="manage-btn edit" @click="editSeatItem(seat)">修改</button>
-                  <button class="manage-btn del" @click="deleteSeatItem(seat)">删除</button>
-                </div>
-              </div>
-            </div>
-          </div>
+      <div v-if="showAddCommentModal" class="modal-overlay" @click.self="showAddCommentModal = false">
+        <div class="modal-card" style="max-width:400px">
+          <button class="modal-close-btn" @click="showAddCommentModal = false" aria-label="关闭">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+          <h2 style="font-size:18px;font-weight:600;margin-bottom:16px">添加备注</h2>
+          <textarea v-model="commentForm.text" class="comment-textarea" placeholder="请输入备注内容" rows="4" maxlength="200"></textarea>
+          <span class="comment-char-count">{{ commentForm.text.length }}/200</span>
+          <button class="modal-submit comment-submit-btn" @click="submitComment" :disabled="commentSubmitting">
+            {{ commentSubmitting ? '提交中...' : '确认添加' }}
+          </button>
         </div>
       </div>
     </Teleport>
@@ -285,6 +246,15 @@ const handleOrder = () => {
 
 const handleCheckout = () => {
   router.push('/checkout')
+}
+
+const goBills = () => {
+  router.push('/bills')
+}
+
+const goBillsFromDropdown = () => {
+  dropdownOpen.value = false
+  router.push('/bills')
 }
 
 const showLoginModal = ref(false)
@@ -389,6 +359,13 @@ const handleRegister = async () => {
 
 const dropdownOpen = ref(false)
 const userMenuRef = ref(null)
+
+// 备注相关
+const commentMenuOpen = ref(false)
+const commentDropdownRef = ref(null)
+const showAddCommentModal = ref(false)
+const commentSubmitting = ref(false)
+const commentForm = reactive({ text: '' })
 const sessionEmail = ref(sessionStorage.getItem('email') || '')
 
 const toggleDropdown = () => {
@@ -399,6 +376,9 @@ const closeDropdown = (e) => {
   if (userMenuRef.value && !userMenuRef.value.contains(e.target)) {
     dropdownOpen.value = false
   }
+  if (commentDropdownRef.value && !commentDropdownRef.value.contains(e.target)) {
+    commentMenuOpen.value = false
+  }
 }
 
 const goSettings = () => {
@@ -406,101 +386,49 @@ const goSettings = () => {
   router.push('/settings')
 }
 
-const getAvatarUrl = (image) => getImageUrl(image)
+// 备注功能
+const toggleCommentMenu = () => {
+  commentMenuOpen.value = !commentMenuOpen.value
+}
 
-const manageShow = ref(false)
-const manageTab = ref('menu')
-const menuList = ref([])
-const seatList = ref([])
-const manageMenuLoading = ref(false)
-const manageSeatLoading = ref(false)
+const openAddComment = () => {
+  commentMenuOpen.value = false
+  commentForm.text = ''
+  showAddCommentModal.value = true
+}
+
+const goComments = () => {
+  commentMenuOpen.value = false
+  router.push('/comments')
+}
+
+const submitComment = async () => {
+  if (!commentForm.text.trim()) return
+  commentSubmitting.value = true
+  try {
+    const res = await fetch(`${API_BASE}/comment/add`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ comment: commentForm.text.trim() })
+    })
+    const json = await res.json()
+    if (json.code === 200) {
+      showAddCommentModal.value = false
+      commentForm.text = ''
+    } else {
+      alert(json.message || '添加失败')
+    }
+  } catch (e) {
+    alert('网络错误')
+  }
+  commentSubmitting.value = false
+}
+
+const getAvatarUrl = (image) => getImageUrl(image)
 
 const openManageModal = () => {
   dropdownOpen.value = false
-  manageShow.value = true
-  manageTab.value = 'menu'
-  loadMenuList()
-  loadSeatList()
-}
-
-const closeManageModal = () => {
-  manageShow.value = false
-}
-
-const goAddDishFromManage = () => {
-  closeManageModal()
-  router.push('/add-dish')
-}
-
-const goAddSeatFromManage = () => {
-  closeManageModal()
-  router.push('/add-seat')
-}
-
-const loadMenuList = async () => {
-  manageMenuLoading.value = true
-  try {
-    const res = await fetch(`${API_BASE}/menu`)
-    const json = await res.json()
-    if (json.code === 200 && json.data) {
-      menuList.value = json.data
-    }
-  } catch (e) {
-    console.error('加载菜品失败', e)
-  } finally {
-    manageMenuLoading.value = false
-  }
-}
-
-const loadSeatList = async () => {
-  manageSeatLoading.value = true
-  try {
-    const res = await fetch(`${API_BASE}/seats`)
-    const json = await res.json()
-    if (json.code === 200 && json.data) {
-      seatList.value = json.data
-    }
-  } catch (e) {
-    console.error('加载座位失败', e)
-  } finally {
-    manageSeatLoading.value = false
-  }
-}
-
-const editMenuItem = (item) => {
-  closeManageModal()
-  router.push({ path: '/add-dish', query: { edit: item.id } })
-}
-
-const deleteMenuItem = async (item) => {
-  if (!confirm(`确定删除菜品"${item.name}"吗？`)) return
-  try {
-    const res = await fetch(`${API_BASE}/menu/${item.id}`, { method: 'DELETE' })
-    const json = await res.json()
-    if (json.code === 200) {
-      menuList.value = menuList.value.filter(m => m.id !== item.id)
-    }
-  } catch (e) {
-    console.error('删除菜品失败', e)
-  }
-}
-
-const editSeatItem = (seat) => {
-  closeManageModal()
-  router.push('/add-seat')
-}
-
-const deleteSeatItem = async (seat) => {
-  if (!confirm(`确定删除"${seat.id}号桌 · ${seat.category}"吗？\n（该座位的订单也将被删除）`)) return
-  try {
-    const res = await fetch(`${API_BASE}/seat/${seat.id}`, { method: 'DELETE' })
-    const json = await res.json()
-    if (json.code === 200) {
-      seatList.value = seatList.value.filter(s => s.id !== seat.id)
-    }
-  } catch (e) {
-    console.error('删除座位失败', e)
-  }
+  router.push('/manage')
 }
 
 const handleLogout = () => {
@@ -560,6 +488,74 @@ onBeforeUnmount(() => {
 .nav-right {
   display: flex;
   align-items: center;
+}
+
+.export-btn {
+  padding: 8px 16px;
+  background-color: #5c3d2e;
+  color: #fffcf8;
+  border: none;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  margin-right: 12px;
+  transition: all 0.2s ease;
+}
+
+.export-btn:hover:not(:disabled) {
+  background-color: #4a3024;
+}
+
+.export-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.export-btn .export-arrow {
+  margin-left: 4px;
+  transition: transform .2s;
+}
+
+.export-btn .export-arrow.open {
+  transform: rotate(180deg);
+}
+
+.export-dropdown {
+  position: relative;
+  display: inline-block;
+  margin-right: 12px;
+}
+
+.export-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  background: #fffcf8;
+  border: 1px solid #e8e0d5;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(92,61,46,.12);
+  z-index: 100;
+  min-width: 120px;
+  overflow: hidden;
+}
+
+.export-menu-item {
+  display: block;
+  width: 100%;
+  padding: 10px 16px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  color: #3d322b;
+  cursor: pointer;
+  text-align: left;
+  transition: background .15s;
+}
+
+.export-menu-item:hover {
+  background: #f0e8db;
 }
 
 .login-button {
@@ -1013,254 +1009,40 @@ onBeforeUnmount(() => {
   text-decoration: underline;
 }
 
-/* ========================================
-   Manage Modal
-   ======================================== */
-.manage-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  background: rgba(0,0,0,.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: manageOverlayIn .2s ease;
-}
-
-@keyframes manageOverlayIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-.manage-modal {
-  width: 600px;
-  max-width: 92vw;
-  max-height: 80vh;
-  background: #fff;
-  border-radius: 20px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  animation: manageModalIn .25s cubic-bezier(.16,1,.3,1);
-}
-
-@keyframes manageModalIn {
-  from { transform: translateY(12px) scale(.96); opacity: 0; }
-  to   { transform: translateY(0) scale(1); opacity: 1; }
-}
-
-.manage-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 24px 16px;
-  flex-shrink: 0;
-}
-
-.manage-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #3d322b;
-  margin: 0;
-}
-
-.manage-close {
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 50%;
-  background: #f0f0f0;
-  font-size: 18px;
-  color: #9b8c7d;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all .15s;
-}
-
-.manage-close:hover {
-  background: #e0e0e0;
-}
-
-.manage-tabs {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0;
-  padding: 0 24px;
-  border-bottom: 1px solid #f0f0f0;
-  flex-shrink: 0;
-}
-
-.manage-tabs-left {
-  display: flex;
-}
-
-.manage-tabs-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.manage-tab {
-  padding: 10px 20px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  font-size: 14px;
-  font-weight: 500;
-  color: #9b8c7d;
-  cursor: pointer;
-  transition: all .15s;
-}
-
-.manage-tab:hover {
-  color: #5c3d2e;
-}
-
-.manage-tab.active {
-  color: #5c3d2e;
-  border-bottom-color: #5c3d2e;
-  font-weight: 600;
-}
-
-.manage-add-btn {
-  padding: 6px 16px;
-  background: #5c3d2e;
-  color: #fff;
-  border: none;
-  border-radius: 16px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: opacity .15s;
-}
-
-.manage-add-btn:hover {
-  opacity: .85;
-}
-
-.manage-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px 24px 20px;
-}
-
-.manage-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.manage-loading,
-.manage-empty {
-  text-align: center;
-  padding: 40px 0;
-  color: #9b8c7d;
-  font-size: 14px;
-}
-
-.manage-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
+.comment-textarea {
+  width: 100%;
+  padding: 12px 14px;
+  background: #f8f4ef;
+  border: 2px solid transparent;
   border-radius: 12px;
-  background: #faf7f2;
-  transition: background .15s;
-}
-
-.manage-row:hover {
-  background: #f0e8db;
-}
-
-.manage-row-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-}
-
-.manage-row-img {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  object-fit: cover;
-  flex-shrink: 0;
-  background: #e5e5ea;
-}
-
-.manage-row-name {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
   color: #3d322b;
-  flex-shrink: 0;
+  outline: none;
+  resize: vertical;
+  font-family: inherit;
+  box-sizing: border-box;
+  transition: all .2s;
 }
 
-.manage-row-meta {
+.comment-textarea:focus {
+  background: #fffcf8;
+  border-color: #5c3d2e;
+}
+
+.comment-textarea::placeholder {
+  color: #b8a99c;
+}
+
+.comment-char-count {
+  display: block;
+  text-align: right;
+  margin-top: 4px;
   font-size: 12px;
   color: #9b8c7d;
 }
 
-.manage-row-price {
-  font-size: 13px;
-  font-weight: 600;
-  color: #5c3d2e;
-  margin-left: auto;
-}
-
-.manage-status {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 10px;
-  margin-left: auto;
-}
-
-.manage-status.free {
-  background: #e5f5e5;
-  color: #2e7d32;
-}
-
-.manage-status.occupied {
-  background: #ffeaea;
-  color: #c62828;
-}
-
-.manage-row-actions {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
-  margin-left: 12px;
-}
-
-.manage-btn {
-  padding: 6px 14px;
-  border: none;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all .15s;
-}
-
-.manage-btn.edit {
-  background: #f0e8db;
-  color: #5c3d2e;
-}
-
-.manage-btn.edit:hover {
-  background: #e0d5c2;
-}
-
-.manage-btn.del {
-  background: #f5e8e0;
-  color: #ff453a;
-}
-
-.manage-btn.del:hover {
-  background: #ffebeb;
+.comment-submit-btn {
+  margin-top: 16px;
+  width: 100%;
 }
 </style>

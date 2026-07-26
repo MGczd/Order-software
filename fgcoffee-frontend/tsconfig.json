@@ -1,10 +1,11 @@
 {
+  "compilerOptions": {
+    "noImplicitAny": false,
+    "allowJs": true
+  },
   "files": [],
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" }
-  ],
-
-  "noImplicitAny": false,
-  "allowJs": true
+  ]
 }

@@ -22,14 +22,20 @@
       </div>
       <section v-else class="room-grid">
         <div
-          v-for="room in occupiedRooms"
+          v-for="room in processedRooms"
           :key="room.id"
           class="room-card"
+          :class="{ 'settled': room.allSpecial }"
         >
           <div class="room-card-main" @click="selectRoom(room)">
             <span class="room-card-number">{{ room.category }}</span>
-            <span class="room-card-count">{{ room.dishCount || 0 }} 件商品</span>
-            <span class="room-card-total">¥{{ formatPrice(room.totalAmount) }}</span>
+            <template v-if="room.allSpecial">
+              <span class="room-card-settled">已结账</span>
+            </template>
+            <template v-else>
+              <span class="room-card-count">{{ room.dishCount || 0 }} 件商品</span>
+              <span class="room-card-total">¥{{ formatPrice(room.totalAmount) }}</span>
+            </template>
           </div>
         </div>
       </section>
@@ -49,19 +55,32 @@
       <section class="card section-items">
         <h3 class="section-heading">账单明细</h3>
         <div v-if="billLoading" class="empty-hint"><p>加载中...</p></div>
-        <div v-else-if="billItems.length === 0" class="empty-hint"><p>该座位暂无消费记录</p></div>
+        <div v-else-if="regularItems.length === 0 && specialItems.length === 0" class="empty-hint"><p>该座位暂无消费记录</p></div>
         <div v-else>
-          <div class="bill-header">
-            <span class="bill-col-name">菜品</span>
-            <span class="bill-col-price">单价</span>
-            <span class="bill-col-qty">数量</span>
-            <span class="bill-col-sub">小计</span>
+          <div v-if="regularItems.length > 0">
+            <div class="bill-header">
+              <span class="bill-col-name">菜品</span>
+              <span class="bill-col-price">单价</span>
+              <span class="bill-col-qty">数量</span>
+              <span class="bill-col-sub">小计</span>
+            </div>
+            <div v-for="item in regularItems" :key="item.id" class="bill-row">
+              <span class="bill-col-name">{{ item.dishname }}</span>
+              <span class="bill-col-price">¥{{ formatPrice(item.dishprice) }}</span>
+              <span class="bill-col-qty">×{{ item.dishsum }}</span>
+              <span class="bill-col-sub">¥{{ formatPrice(item.subtotal) }}</span>
+            </div>
           </div>
-          <div v-for="item in billItems" :key="item.id" class="bill-row">
-            <span class="bill-col-name">{{ item.dishname }}</span>
-            <span class="bill-col-price">¥{{ formatPrice(item.dishprice) }}</span>
-            <span class="bill-col-qty">×{{ item.dishsum }}</span>
-            <span class="bill-col-sub">¥{{ formatPrice(item.subtotal) }}</span>
+          <div v-if="specialItems.length > 0" class="special-section">
+            <h4 class="special-heading">特殊菜品（需逐项确认）</h4>
+            <div v-for="(item, idx) in specialItems" :key="item.id || 'sp-' + idx" class="bill-row special-row">
+              <span class="bill-col-name" :class="{ 'crossed-out': crossedOutItems.includes(item.id) }">{{ item.dishname }}</span>
+              <span class="bill-col-price">¥{{ formatPrice(item.dishprice) }}</span>
+              <span class="bill-col-qty">×{{ item.dishsum }}</span>
+              <button class="cross-btn" @click="toggleCrossOut(item.id)">
+                {{ crossedOutItems.includes(item.id) ? '✓' : '×' }}
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -77,13 +96,34 @@
           <span class="final-price">¥{{ formatPrice(totalPrice) }}</span>
         </div>
       </section>
+
+      <!-- 备注 -->
+      <section class="card section-comment">
+        <h3 class="section-heading">备注</h3>
+        <textarea
+          v-model="comment"
+          class="comment-input"
+          placeholder="可输入订单备注..."
+          rows="2"
+          maxlength="200"
+        ></textarea>
+        <span class="comment-count">{{ comment.length }}/200</span>
+      </section>
     </div>
 
     <!-- ========== 底部操作栏 ========== -->
     <footer v-if="currentStep === 'checkout'" class="bottombar">
       <div class="bottombar-summary">
-        <span class="bottombar-label">应付</span>
-        <span class="bottombar-price">¥{{ formatPrice(totalPrice) }}</span>
+        <span class="bottombar-label">实付金额</span>
+        <div class="bottombar-input-wrap">
+          <span class="bottombar-prefix">¥</span>
+          <input
+            type="text"
+            inputmode="decimal"
+            class="bottombar-input"
+            v-model="actualPaid"
+          />
+        </div>
       </div>
       <button class="bottombar-action" @click="submitOrder" :disabled="submitting">
         {{ submitting ? '结算中...' : '确认结账' }}
@@ -91,19 +131,22 @@
     </footer>
 
     <!-- ========== 结账成功弹窗 ========== -->
-    <div v-if="showSuccess" class="overlay" @click="goHome">
+    <div v-if="showSuccess" class="overlay" @click="closeSuccess">
       <div class="success-card" @click.stop>
         <div class="success-icon">✓</div>
-        <h3>结账成功</h3>
-        <p>{{ selectedRoom.id }}号桌已结算完成</p>
-        <button class="btn-full" @click="goHome">返回首页</button>
+        <h3>已结账</h3>
+        <p>{{ selectedRoom.category }}已结算完成</p>
+        <p v-if="remainingSpecialCount > 0" class="success-remaining">
+          {{ remainingSpecialCount }} 项特殊菜品未划掉，已保留在座位上
+        </p>
+        <button class="btn-full" @click="closeSuccess">返回列表</button>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { API_BASE } from '../api.js'
@@ -119,6 +162,9 @@ const selectedRoom = ref(null)
 const showSuccess = ref(false)
 const billItems = ref([])
 const menuMap = ref({})
+const menuStatusMap = ref({})
+const actualPaid = ref('')
+const comment = ref('')
 
 const loadMenuMap = async () => {
   try {
@@ -127,6 +173,7 @@ const loadMenuMap = async () => {
     if (json.code === 200 && json.data) {
       json.data.forEach(m => {
         menuMap.value[m.id] = m.name
+        menuStatusMap.value[m.id] = m.status
       })
     }
   } catch (e) {
@@ -149,10 +196,60 @@ const totalPrice = computed(() => {
   return billItems.value.reduce((sum, item) => sum + item.subtotal, 0)
 })
 
+const actualTotal = computed(() => {
+  return billItems.value.reduce((sum, item) => {
+    if (menuStatusMap.value[item.dishid] === 0 && crossedOutItems.value.includes(item.id)) {
+      return sum
+    }
+    return sum + item.subtotal
+  }, 0)
+})
+
 const formatPrice = (price) => {
   const num = Number(price)
   if (isNaN(num)) return '0.00'
   return num.toFixed(2)
+}
+
+const crossedOutItems = ref([])
+
+const menuMapLoaded = computed(() => Object.keys(menuStatusMap.value).length > 0)
+
+const regularItems = computed(() => {
+  return billItems.value.filter(item => menuStatusMap.value[item.dishid] !== 0)
+})
+
+const specialItems = computed(() => {
+  return billItems.value.filter(item => menuStatusMap.value[item.dishid] === 0)
+})
+
+const allSpecialCrossed = computed(() => {
+  if (specialItems.value.length === 0) return true
+  if (!menuMapLoaded.value) return false
+  return specialItems.value.every(item => crossedOutItems.value.includes(item.id))
+})
+
+const remainingSpecialCount = computed(() => {
+  return specialItems.value.filter(item => !crossedOutItems.value.includes(item.id)).length
+})
+
+const processedRooms = computed(() => {
+  if (!menuMapLoaded.value) return occupiedRooms.value
+  return occupiedRooms.value.map(room => {
+    const dishes = room.dishes || []
+    if (dishes.length === 0) return { ...room, allSpecial: false }
+    const allSpecial = dishes.every(d => menuStatusMap.value[d.dishid] === 0)
+    return { ...room, allSpecial }
+  })
+})
+
+const toggleCrossOut = (itemId) => {
+  const idx = crossedOutItems.value.indexOf(itemId)
+  if (idx >= 0) {
+    crossedOutItems.value.splice(idx, 1)
+  } else {
+    crossedOutItems.value.push(itemId)
+  }
 }
 
 const fetchOccupiedRooms = async () => {
@@ -193,6 +290,7 @@ const fetchBillForSeat = async (seatId) => {
 const selectRoom = (room) => {
   selectedRoom.value = room
   currentStep.value = 'checkout'
+  crossedOutItems.value = []
   if (room.dishes && room.dishes.length > 0) {
     billItems.value = resolveDishNames(room.dishes).map(d => ({
       ...d,
@@ -210,6 +308,8 @@ const handleBack = () => {
     currentStep.value = 'rooms'
     selectedRoom.value = null
     billItems.value = []
+    crossedOutItems.value = []
+    comment.value = ''
   } else {
     router.push('/home')
   }
@@ -219,24 +319,66 @@ const goHome = () => {
   router.push('/home')
 }
 
+const closeSuccess = () => {
+  showSuccess.value = false
+  selectedRoom.value = null
+  billItems.value = []
+  currentStep.value = 'rooms'
+  fetchOccupiedRooms()
+}
+
 const submitOrder = async () => {
   if (!selectedRoom.value) return
   submitting.value = true
   try {
-    // 清空该座位的菜品
-    await fetch(`${API_BASE}/dish/seat/${selectedRoom.value.id}`, { method: 'DELETE' })
-    // 更新座位状态为空闲
+    // 1. 创建账单，使用 actualPaid 作为实收金额
+    const billRes = await fetch(`${API_BASE}/bill/save`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ seatid: selectedRoom.value.id, accountsReceivable: totalPrice.value, actualRevenue: parseFloat(actualPaid.value) || 0 })
+    })
+    const billJson = await billRes.json()
+    if (billJson.code !== 200) {
+      throw new Error(billJson.message || '创建账单失败')
+    }
+    const billId = billJson.data
+
+    // 2. 只转移已确认的菜品（普通菜品 + 已划掉的特殊菜品），未划掉的特殊菜品保留在 dish 表
+    const toSettleIds = billItems.value
+      .filter(item => !(menuStatusMap.value[item.dishid] === 0 && !crossedOutItems.value.includes(item.id)))
+      .map(item => item.id)
+    if (toSettleIds.length > 0) {
+      const settleRes = await fetch(`${API_BASE}/dish/settle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ billId: billId, dishIds: toSettleIds, comment: comment.value })
+      })
+      const settleJson = await settleRes.json()
+      if (settleJson.code !== 200) {
+        throw new Error(settleJson.message || '菜品转移失败')
+      }
+    }
+
+    const hasRemaining = billItems.value.some(item =>
+      menuStatusMap.value[item.dishid] === 0 && !crossedOutItems.value.includes(item.id)
+    )
+
     await fetch(`${API_BASE}/update-room-status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: String(selectedRoom.value.id), status: '空闲' })
+      body: JSON.stringify({ id: String(selectedRoom.value.id), status: hasRemaining ? '已占用' : '空闲' })
     })
+
+    showSuccess.value = true
   } catch (e) {
-    // continue
+    alert('结账失败: ' + (e.message || '未知错误'))
   }
   submitting.value = false
-  showSuccess.value = true
 }
+
+watch(totalPrice, (val) => {
+  actualPaid.value = val.toFixed(2)
+}, { immediate: true })
 
 onMounted(async () => {
   await loadMenuMap()
@@ -446,6 +588,20 @@ onMounted(async () => {
   font-size: 16px;
   font-weight: 700;
   color: var(--color-accent);
+}
+
+.room-card.settled {
+  opacity: 0.7;
+  background: #f8fAf5;
+}
+
+.room-card-settled {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2e7d32;
+  background: #e8f5e9;
+  padding: 3px 12px;
+  border-radius: 10px;
   margin-top: 2px;
 }
 
@@ -509,6 +665,52 @@ onMounted(async () => {
 .bill-col-qty { width: 48px; text-align: right; color: var(--color-secondary); }
 .bill-col-sub { width: 72px; text-align: right; font-weight: 600; }
 
+/* ========== 特殊菜品 ========== */
+.special-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 2px dashed #e0c8a8;
+}
+
+.special-heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: #c0392b;
+  margin: 0 0 8px;
+}
+
+.special-row {
+  align-items: center;
+}
+
+.crossed-out {
+  text-decoration: line-through;
+  color: #b0b0b0;
+}
+
+.cross-btn {
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid #c0392b;
+  border-radius: 50%;
+  background: #fff;
+  color: #c0392b;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all .15s;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+
+.cross-btn:hover {
+  background: #c0392b;
+  color: #fff;
+}
+
 /* ========== 金额汇总 ========== */
 .total-row {
   display: flex;
@@ -532,6 +734,37 @@ onMounted(async () => {
   font-weight: 700;
 }
 
+/* ========== 备注 ========== */
+.comment-input {
+  width: 100%;
+  padding: 10px 12px;
+  background: #f8f4ef;
+  border: 1px solid #e8e0d5;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--color-text);
+  outline: none;
+  resize: vertical;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.comment-input:focus {
+  border-color: var(--color-accent);
+}
+
+.comment-input::placeholder {
+  color: #b8a99c;
+}
+
+.comment-count {
+  display: block;
+  text-align: right;
+  font-size: 12px;
+  color: var(--color-secondary);
+  margin-top: 4px;
+}
+
 /* ========== 底部操作栏 ========== */
 .bottombar {
   display: flex;
@@ -546,18 +779,45 @@ onMounted(async () => {
 
 .bottombar-summary {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
 }
 
 .bottombar-label {
   font-size: 13px;
   color: var(--color-secondary);
+  flex-shrink: 0;
 }
 
-.bottombar-price {
+.bottombar-input-wrap {
+  display: flex;
+  align-items: center;
+  background: #f8f4ef;
+  border: 1px solid #e8e0d5;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.bottombar-input-wrap:focus-within {
+  border-color: var(--color-accent);
+}
+
+.bottombar-prefix {
+  padding: 4px 6px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-secondary);
+}
+
+.bottombar-input {
+  width: 80px;
+  padding: 4px 8px 4px 0;
+  border: none;
+  background: transparent;
   font-size: 22px;
   font-weight: 700;
+  color: var(--color-text);
+  outline: none;
 }
 
 .bottombar-action {
@@ -642,6 +902,15 @@ onMounted(async () => {
   font-size: 14px;
   color: var(--color-secondary);
   margin: 0 0 24px;
+}
+
+.success-remaining {
+  font-size: 12px !important;
+  color: #e68900 !important;
+  background: #fff8f0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin: -12px 0 16px !important;
 }
 
 .btn-full {

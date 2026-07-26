@@ -39,4 +39,11 @@ public class MenuService {
         menuMapper.deleteById(id);
         return 1;
     }
+
+    public int batchUpdate(List<Menu> menus) {
+        for (Menu menu : menus) {
+            menuMapper.updateById(menu);
+        }
+        return 1;
+    }
 }
